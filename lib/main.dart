@@ -14,27 +14,27 @@ class ToolItem {
   final String title;
   final String description;
   final String category;
-  final String icon;
+  final IconData icon;
 
   const ToolItem(this.id, this.title, this.description, this.category, this.icon);
 }
 
 const List<ToolItem> kTools = [
-  ToolItem('account_manager', 'Quản lý tài khoản', 'Lưu & chuyển đổi nhiều acc', 'Tài khoản', '✨'),
-  ToolItem('avatar_guard', 'Avatar Guard', 'Bật/tắt khiên bảo vệ avatar', 'Tài khoản', '🛡️'),
-  ToolItem('account_security', 'Account Security', 'Kiểm tra bảo mật tài khoản', 'Tài khoản', '🔐'),
-  ToolItem('get_token', 'Get Access Token', 'Lấy nhanh token từ cookie', 'Tài khoản', '🗝️'),
-  ToolItem('friend_tools', 'Friend Scanner', 'Quét & xuất danh sách bạn bè', 'Quét & Tải', '👥'),
-  ToolItem('follower_scanner', 'Follower Scanner', 'Quét danh sách người theo dõi', 'Quét & Tải', '📡'),
-  ToolItem('comment_tools', 'Comment Scanner', 'Quét & tương tác bình luận', 'Quét & Tải', '💬'),
-  ToolItem('album_downloader', 'Album Downloader', 'Tải xuống album ảnh', 'Quét & Tải', '🖼️'),
-  ToolItem('video_downloader', 'Video Downloader', 'Trích xuất link .mp4', 'Quét & Tải', '🎬'),
-  ToolItem('first_post', 'First Post', 'Tìm bài đăng đầu tiên', 'Quét & Tải', '📌'),
-  ToolItem('auto_tools', 'Auto Poke', 'Tự động chọc lại hàng loạt', 'Tự động', '⚡'),
-  ToolItem('unfriend_inactive', 'Lọc bạn bè', 'Quét bạn bè ít tương tác', 'Tự động', '🧹'),
-  ToolItem('cancel_requests', 'Hủy lời mời', 'Hủy lời mời kết bạn đang chờ', 'Tự động', '🚫'),
-  ToolItem('auto_reaction', 'Auto Reaction', 'Tự động thả cảm xúc', 'Tự động', '❤️'),
-  ToolItem('backup_export', 'Backup / Export', 'Sao lưu dữ liệu JSON', 'Tài khoản', '💾'),
+  ToolItem('account_manager', 'Quản lý tài khoản', 'Lưu & chuyển đổi nhiều acc', 'Tài khoản', Icons.manage_accounts_rounded),
+  ToolItem('avatar_guard', 'Avatar Guard', 'Bật/tắt khiên bảo vệ avatar', 'Tài khoản', Icons.shield_rounded),
+  ToolItem('account_security', 'Account Security', 'Kiểm tra bảo mật tài khoản', 'Tài khoản', Icons.verified_user_rounded),
+  ToolItem('get_token', 'Get Access Token', 'Lấy nhanh token từ cookie', 'Tài khoản', Icons.vpn_key_rounded),
+  ToolItem('friend_tools', 'Friend Scanner', 'Quét & xuất danh sách bạn bè', 'Quét & Tải', Icons.group_rounded),
+  ToolItem('follower_scanner', 'Follower Scanner', 'Quét danh sách người theo dõi', 'Quét & Tải', Icons.rss_feed_rounded),
+  ToolItem('comment_tools', 'Comment Scanner', 'Quét & tương tác bình luận', 'Quét & Tải', Icons.forum_rounded),
+  ToolItem('album_downloader', 'Album Downloader', 'Tải xuống album ảnh', 'Quét & Tải', Icons.photo_library_rounded),
+  ToolItem('video_downloader', 'Video Downloader', 'Trích xuất link .mp4', 'Quét & Tải', Icons.video_library_rounded),
+  ToolItem('first_post', 'First Post', 'Tìm bài đăng đầu tiên', 'Quét & Tải', Icons.history_rounded),
+  ToolItem('auto_tools', 'Auto Poke', 'Tự động chọc lại hàng loạt', 'Tự động', Icons.bolt_rounded),
+  ToolItem('unfriend_inactive', 'Lọc bạn bè', 'Quét bạn bè ít tương tác', 'Tự động', Icons.cleaning_services_rounded),
+  ToolItem('cancel_requests', 'Hủy lời mời', 'Hủy lời mời kết bạn đang chờ', 'Tự động', Icons.person_remove_rounded),
+  ToolItem('auto_reaction', 'Auto Reaction', 'Tự động thả cảm xúc', 'Tự động', Icons.favorite_rounded),
+  ToolItem('backup_export', 'Backup / Export', 'Sao lưu dữ liệu JSON', 'Tài khoản', Icons.backup_rounded),
 ];
 
 class NovaKitApp extends StatelessWidget {
@@ -198,7 +198,7 @@ class _MainShellState extends State<MainShell> {
                             color: const Color(0xFF1E2538),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(item.icon, style: const TextStyle(fontSize: 18)),
+                          child: Icon(item.icon, size: 20, color: const Color(0xFF818CF8)),
                         ),
                         const Spacer(),
                         Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
@@ -229,7 +229,7 @@ class _MainShellState extends State<MainShell> {
             side: const BorderSide(color: Color(0xFF232B3E)),
           ),
           tileColor: const Color(0xFF141926),
-          leading: Text(item.icon, style: const TextStyle(fontSize: 22)),
+          leading: Icon(item.icon, size: 24, color: const Color(0xFF818CF8)),
           title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(item.description, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
           trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF64748B)),
