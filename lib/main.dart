@@ -1,0 +1,432 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+void main() {
+  runApp(const NovaKitApp());
+}
+
+class ToolItem {
+  final String id;
+  final String title;
+  final String description;
+  final String category;
+  final String icon;
+
+  const ToolItem(this.id, this.title, this.description, this.category, this.icon);
+}
+
+const List<ToolItem> kTools = [
+  ToolItem('account_manager', 'Quản lý tài khoản', 'Lưu & chuyển đổi nhiều acc', 'Tài khoản', '✨'),
+  ToolItem('avatar_guard', 'Avatar Guard', 'Bật/tắt khiên bảo vệ avatar', 'Tài khoản', '🛡️'),
+  ToolItem('account_security', 'Account Security', 'Kiểm tra bảo mật tài khoản', 'Tài khoản', '🔐'),
+  ToolItem('get_token', 'Get Access Token', 'Lấy nhanh token từ cookie', 'Tài khoản', '🗝️'),
+  ToolItem('friend_tools', 'Friend Scanner', 'Quét & xuất danh sách bạn bè', 'Quét & Tải', '👥'),
+  ToolItem('follower_scanner', 'Follower Scanner', 'Quét danh sách người theo dõi', 'Quét & Tải', '📡'),
+  ToolItem('comment_tools', 'Comment Scanner', 'Quét & tương tác bình luận', 'Quét & Tải', '💬'),
+  ToolItem('album_downloader', 'Album Downloader', 'Tải xuống album ảnh', 'Quét & Tải', '🖼️'),
+  ToolItem('video_downloader', 'Video Downloader', 'Trích xuất link .mp4', 'Quét & Tải', '🎬'),
+  ToolItem('first_post', 'First Post', 'Tìm bài đăng đầu tiên', 'Quét & Tải', '📌'),
+  ToolItem('auto_tools', 'Auto Poke', 'Tự động chọc lại hàng loạt', 'Tự động', '⚡'),
+  ToolItem('unfriend_inactive', 'Lọc bạn bè', 'Quét bạn bè ít tương tác', 'Tự động', '🧹'),
+  ToolItem('cancel_requests', 'Hủy lời mời', 'Hủy lời mời kết bạn đang chờ', 'Tự động', '🚫'),
+  ToolItem('auto_reaction', 'Auto Reaction', 'Tự động thả cảm xúc', 'Tự động', '❤️'),
+  ToolItem('backup_export', 'Backup / Export', 'Sao lưu dữ liệu JSON', 'Tài khoản', '💾'),
+];
+
+class NovaKitApp extends StatelessWidget {
+  const NovaKitApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'NovaKit',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF07090F),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF6366F1),
+          secondary: Color(0xFF38BDF8),
+          surface: Color(0xFF111623),
+        ),
+        useMaterial3: true,
+      ),
+      home: const MainShell(),
+    );
+  }
+}
+
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _tab = 0;
+  String? _activeUid;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUid();
+  }
+
+  Future<void> _loadUid() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cookie = prefs.getString('fb_cookie') ?? '';
+    final match = RegExp(r'c_user=(\d+)').firstMatch(cookie);
+    setState(() => _activeUid = match?.group(1));
+  }
+
+  void _openTool(ToolItem item) {
+    if (item.id == 'account_manager') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountsPage())).then((_) => _loadUid());
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ToolDetailPage(tool: item))).then((_) => _loadUid());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: _tab == 0 ? _buildDashboard() : _buildTools(),
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: const Color(0xFF111622),
+        selectedIndex: _tab,
+        onDestinationSelected: (i) {
+          if (i == 2) {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountsPage())).then((_) => _loadUid());
+          } else {
+            setState(() => _tab = i);
+          }
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard_rounded), label: 'Tổng quan'),
+          NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Công cụ'),
+          NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Tài khoản'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDashboard() {
+    final featured = kTools.take(6).toList();
+    return Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('NovaKit', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                    Text('Trung tâm điều khiển', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountsPage())).then((_) => _loadUid()),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141926),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF262E42)),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 4,
+                        backgroundColor: _activeUid != null ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(_activeUid ?? 'Đăng nhập', style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Expanded(child: Text('Truy cập nhanh', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+              TextButton(onPressed: () => setState(() => _tab = 1), child: const Text('Xem tất cả')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.05,
+              ),
+              itemCount: featured.length,
+              itemBuilder: (_, i) {
+                final item = featured[i];
+                return InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => _openTool(item),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF141926),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFF232B3E)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E2538),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(item.icon, style: const TextStyle(fontSize: 18)),
+                        ),
+                        const Spacer(),
+                        Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                        const SizedBox(height: 4),
+                        Text(item.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTools() {
+    return ListView.separated(
+      padding: const EdgeInsets.all(18),
+      itemCount: kTools.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, i) {
+        final item = kTools[i];
+        return ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFF232B3E)),
+          ),
+          tileColor: const Color(0xFF141926),
+          leading: Text(item.icon, style: const TextStyle(fontSize: 22)),
+          title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(item.description, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+          trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF64748B)),
+          onTap: () => _openTool(item),
+        );
+      },
+    );
+  }
+}
+
+class ToolDetailPage extends StatefulWidget {
+  final ToolItem tool;
+  const ToolDetailPage({super.key, required this.tool});
+
+  @override
+  State<ToolDetailPage> createState() => _ToolDetailPageState();
+}
+
+class _ToolDetailPageState extends State<ToolDetailPage> {
+  String _log = 'Sẵn sàng.';
+  bool _running = false;
+
+  Future<void> _execute() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cookie = prefs.getString('fb_cookie') ?? '';
+    if (cookie.isEmpty) {
+      setState(() => _log = 'Vui lòng đăng nhập trước khi thực thi.');
+      return;
+    }
+    setState(() {
+      _running = true;
+      _log = 'Đang xử lý ${widget.tool.id}...';
+    });
+    try {
+      final res = await http.get(
+        Uri.parse('https://m.facebook.com/'),
+        headers: {'Cookie': cookie},
+      );
+      setState(() => _log = '[${widget.tool.id}] HTTP ${res.statusCode} - Kết nối phiên thành công (${res.body.length} bytes).');
+    } catch (e) {
+      setState(() => _log = '[${widget.tool.id}] Lỗi: $e');
+    } finally {
+      setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.tool.title), backgroundColor: const Color(0xFF0B0E14)),
+      body: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.tool.description, style: const TextStyle(color: Color(0xFF94A3B8))),
+            const SizedBox(height: 16),
+            if (_running) const LinearProgressIndicator(),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WebViewLoginPage())),
+                    child: const Text('Đăng nhập'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _running ? null : _execute,
+                    child: const Text('Thực thi'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF141926),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF262E42)),
+                ),
+                child: SingleChildScrollView(
+                  child: Text(_log, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AccountsPage extends StatefulWidget {
+  const AccountsPage({super.key});
+
+  @override
+  State<AccountsPage> createState() => _AccountsPageState();
+}
+
+class _AccountsPageState extends State<AccountsPage> {
+  String? _cookie;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() => _cookie = prefs.getString('fb_cookie'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = _cookie != null ? RegExp(r'c_user=(\d+)').firstMatch(_cookie!)?.group(1) : null;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Quản lý tài khoản'), backgroundColor: const Color(0xFF0B0E14)),
+      body: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WebViewLoginPage())).then((_) => _load()),
+              child: const Text('Thêm / Đăng nhập tài khoản (WebView)'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _cookie == null
+                  ? null
+                  : () {
+                      Clipboard.setData(ClipboardData(text: _cookie!));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã copy cookie')));
+                    },
+              child: const Text('Copy Cookie'),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF141926),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF262E42)),
+              ),
+              child: Text(uid != null ? 'Tài khoản đang dùng: UID $uid' : 'Chưa có tài khoản nào.'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class WebViewLoginPage extends StatefulWidget {
+  const WebViewLoginPage({super.key});
+
+  @override
+  State<WebViewLoginPage> createState() => _WebViewLoginPageState();
+}
+
+class _WebViewLoginPageState extends State<WebViewLoginPage> {
+  late final WebViewController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (url) async {
+          final raw = await _controller.runJavaScriptReturningResult('document.cookie');
+          final cookie = raw.toString().replaceAll('"', '');
+          if (cookie.contains('c_user=')) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('fb_cookie', cookie);
+          }
+        },
+      ))
+      ..loadRequest(Uri.parse('https://m.facebook.com/'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Đăng nhập'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Xong')),
+        ],
+      ),
+      body: WebViewWidget(controller: _controller),
+    );
+  }
+}
