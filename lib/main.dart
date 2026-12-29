@@ -23,6 +23,7 @@ const List<ToolItem> kTools = [
   ToolItem('account_manager', 'Quản lý tài khoản', 'Lưu & chuyển đổi nhiều acc', 'Tài khoản', Icons.manage_accounts_rounded),
   ToolItem('avatar_guard', 'Avatar Guard', 'Bật/tắt khiên bảo vệ avatar', 'Tài khoản', Icons.shield_rounded),
   ToolItem('account_security', 'Account Security', 'Kiểm tra bảo mật tài khoản', 'Tài khoản', Icons.verified_user_rounded),
+  ToolItem('account_health', 'Account Health', 'Kiểm tra trạng thái & độ tin cậy acc', 'Tài khoản', Icons.health_and_safety_rounded),
   ToolItem('get_token', 'Get Access Token', 'Lấy nhanh token từ cookie', 'Tài khoản', Icons.vpn_key_rounded),
   ToolItem('friend_tools', 'Friend Scanner', 'Quét & xuất danh sách bạn bè', 'Quét & Tải', Icons.group_rounded),
   ToolItem('follower_scanner', 'Follower Scanner', 'Quét danh sách người theo dõi', 'Quét & Tải', Icons.rss_feed_rounded),
@@ -37,15 +38,39 @@ const List<ToolItem> kTools = [
   ToolItem('backup_export', 'Backup / Export', 'Sao lưu dữ liệu JSON', 'Tài khoản', Icons.backup_rounded),
 ];
 
-class NovaKitApp extends StatelessWidget {
+class NovaKitApp extends StatefulWidget {
   const NovaKitApp({super.key});
+
+  @override
+  State<NovaKitApp> createState() => _NovaKitAppState();
+}
+
+class _NovaKitAppState extends State<NovaKitApp> {
+  ThemeMode _themeMode = ThemeMode.dark;
+
+  void _toggleTheme() {
+    setState(() {
+      _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NovaKit',
       debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
       theme: ThemeData(
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: const Color(0xFFF4F6FB),
+        colorScheme: const ColorScheme.light(
+          primary: Color(0xFF6366F1),
+          secondary: Color(0xFF0284C7),
+          surface: Colors.white,
+        ),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF07090F),
         colorScheme: const ColorScheme.dark(
@@ -55,13 +80,18 @@ class NovaKitApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const MainShell(),
+      home: MainShell(
+        isDark: _themeMode == ThemeMode.dark,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  final bool isDark;
+  final VoidCallback onToggleTheme;
+  const MainShell({super.key, required this.isDark, required this.onToggleTheme});
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -165,6 +195,23 @@ class _MainShellState extends State<MainShell> {
                     ),
                     const Text('Trung tâm điều khiển', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8), letterSpacing: 0.2)),
                   ],
+                ),
+              ),
+              GestureDetector(
+                onTap: widget.onToggleTheme,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF262E42)),
+                  ),
+                  child: Icon(
+                    widget.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    size: 18,
+                    color: widget.isDark ? const Color(0xFFFBBF24) : const Color(0xFF6366F1),
+                  ),
                 ),
               ),
               GestureDetector(
@@ -382,7 +429,10 @@ class AccountsPage extends StatefulWidget {
 }
 
 class _AccountsPageState extends State<AccountsPage> {
-  String? _cookie;
+  String? _activeCookie;
+  List<Map<String, String>> _accounts = [];
+  final Map<String, String> _liveMap = {};
+  bool _checking = false;
 
   @override
   void initState() {
@@ -392,42 +442,121 @@ class _AccountsPageState extends State<AccountsPage> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() => _cookie = prefs.getString('fb_cookie'));
+    final cookie = prefs.getString('fb_cookie');
+    final raw = prefs.getString('fb_accounts_json') ?? '[]';
+    final decoded = (jsonDecode(raw) as List)
+        .map((e) => Map<String, String>.from(e as Map))
+        .toList();
+
+    if (cookie != null && cookie.isNotEmpty) {
+      final uid = RegExp(r'c_user=(\d+)').firstMatch(cookie)?.group(1);
+      if (uid != null && decoded.every((a) => a['uid'] != uid)) {
+        decoded.insert(0, {'uid': uid, 'cookie': cookie, 'label': 'FB #$uid'});
+        await prefs.setString('fb_accounts_json', jsonEncode(decoded));
+      }
+    }
+    setState(() {
+      _activeCookie = cookie;
+      _accounts = decoded;
+    });
+  }
+
+  Future<void> _setActive(String cookie) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('fb_cookie', cookie);
+    await _load();
+  }
+
+  Future<void> _removeAccount(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    _accounts.removeWhere((a) => a['uid'] == uid);
+    await prefs.setString('fb_accounts_json', jsonEncode(_accounts));
+    _liveMap.remove(uid);
+    await _load();
+  }
+
+  Future<void> _checkAllLive() async {
+    if (_accounts.isEmpty) return;
+    setState(() => _checking = true);
+    for (final acc in _accounts) {
+      try {
+        final res = await http.get(
+          Uri.parse('https://m.facebook.com/'),
+          headers: {'Cookie': acc['cookie'] ?? ''},
+        );
+        _liveMap[acc['uid']!] = res.statusCode == 200 && res.body.contains('fb_dtsg') ? 'LIVE' : 'DIE';
+      } catch (_) {
+        _liveMap[acc['uid']!] = 'DIE';
+      }
+    }
+    setState(() => _checking = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final uid = _cookie != null ? RegExp(r'c_user=(\d+)').firstMatch(_cookie!)?.group(1) : null;
+    final activeUid = _activeCookie != null ? RegExp(r'c_user=(\d+)').firstMatch(_activeCookie!)?.group(1) : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Quản lý tài khoản'), backgroundColor: const Color(0xFF0B0E14)),
+      appBar: AppBar(title: const Text('Quản lý tài khoản')),
       body: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilledButton(
+            FilledButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WebViewLoginPage())).then((_) => _load()),
-              child: const Text('Thêm / Đăng nhập tài khoản (WebView)'),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Thêm tài khoản (WebView)'),
             ),
             const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: _cookie == null
-                  ? null
-                  : () {
-                      Clipboard.setData(ClipboardData(text: _cookie!));
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã copy cookie')));
-                    },
-              child: const Text('Copy Cookie'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _activeCookie == null
+                        ? null
+                        : () {
+                            Clipboard.setData(ClipboardData(text: _activeCookie!));
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã copy cookie')));
+                          },
+                    child: const Text('Copy Cookie'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _checking ? null : _checkAllLive,
+                    child: Text(_checking ? 'Đang check...' : 'Check Live'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF141926),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF262E42)),
-              ),
-              child: Text(uid != null ? 'Tài khoản đang dùng: UID $uid' : 'Chưa có tài khoản nào.'),
+            const SizedBox(height: 14),
+            Expanded(
+              child: _accounts.isEmpty
+                  ? const Center(child: Text('Chưa có tài khoản nào được lưu.'))
+                  : ListView.separated(
+                      itemCount: _accounts.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) {
+                        final acc = _accounts[i];
+                        final uid = acc['uid'] ?? '';
+                        final isActive = uid == activeUid;
+                        final live = _liveMap[uid] != null ? ' • ${_liveMap[uid]}' : '';
+                        return ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(color: isActive ? const Color(0xFF6366F1) : const Color(0xFF262E42)),
+                          ),
+                          title: Text('${acc['label']} ($uid)', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text((isActive ? 'ĐANG DÙNG' : 'Chạm để chọn') + live),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFF59E0B)),
+                            onPressed: () => _removeAccount(uid),
+                          ),
+                          onTap: () => _setActive(acc['cookie'] ?? ''),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
