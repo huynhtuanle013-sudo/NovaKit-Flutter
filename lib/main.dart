@@ -85,18 +85,42 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openTool(ToolItem item) {
-    if (item.id == 'account_manager') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountsPage())).then((_) => _loadUid());
-    } else {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => ToolDetailPage(tool: item))).then((_) => _loadUid());
-    }
+    final page = item.id == 'account_manager'
+        ? const AccountsPage()
+        : ToolDetailPage(tool: item);
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => page,
+        transitionsBuilder: (_, anim, __, child) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero)
+                .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+            child: child,
+          ),
+        ),
+      ),
+    ).then((_) => _loadUid());
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: _tab == 0 ? _buildDashboard() : _buildTools(),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF07090F), Color(0xFF0F1424), Color(0xFF090D16)],
+          ),
+        ),
+        child: SafeArea(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            child: _tab == 0 ? _buildDashboard() : _buildTools(),
+          ),
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: const Color(0xFF111622),
@@ -126,12 +150,20 @@ class _MainShellState extends State<MainShell> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('NovaKit', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                    Text('Trung tâm điều khiển', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
+                    ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFFF8FAFC), Color(0xFF818CF8), Color(0xFF38BDF8)],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'NovaKit',
+                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: Colors.white),
+                      ),
+                    ),
+                    const Text('Trung tâm điều khiển', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8), letterSpacing: 0.2)),
                   ],
                 ),
               ),
@@ -177,34 +209,49 @@ class _MainShellState extends State<MainShell> {
               itemCount: featured.length,
               itemBuilder: (_, i) {
                 final item = featured[i];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => _openTool(item),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF141926),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFF232B3E)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E2538),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(item.icon, size: 20, color: const Color(0xFF818CF8)),
+                return TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: 1.0),
+                  duration: Duration(milliseconds: 260 + (i * 60)),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, val, child) => Opacity(
+                    opacity: val,
+                    child: Transform.translate(offset: Offset(0, 14 * (1 - val)), child: child),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => _openTool(item),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF161C2E), Color(0xFF101522)],
                         ),
-                        const Spacer(),
-                        Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                        const SizedBox(height: 4),
-                        Text(item.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
-                      ],
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFF26304A)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF6366F1), Color(0xFF38BDF8)],
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(item.icon, size: 20, color: Colors.white),
+                          ),
+                          const Spacer(),
+                          Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                          const SizedBox(height: 4),
+                          Text(item.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                        ],
+                      ),
                     ),
                   ),
                 );
